@@ -1,5 +1,6 @@
 package demo.Config;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -39,7 +40,7 @@ public class BaoMatConfig {
         return registration;
     }
     
-    // CẤU HÌNH TRẠM CORS
+    // CẤU HÌNH TRẠM KIỂM TRA (CORS)
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -68,13 +69,25 @@ public class BaoMatConfig {
         http.csrf(csrf -> csrf.disable()) 
             // Không lưu Session trên server vì hệ thống dùng JWT
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Phân biệt rõ 401 (chưa đăng nhập / Access Token hết hạn) với 403 (không đủ quyền)
+            .exceptionHandling(ex -> ex.authenticationEntryPoint((req, res, authEx) -> {
+                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                res.setContentType("application/json;charset=UTF-8");
+                res.getWriter().write("{\"thongBao\":\"Access Token không hợp lệ hoặc đã hết hạn\"}");
+            }))
             .authorizeHttpRequests(auth -> auth
-            // Cho phép đường dẫn báo lỗi /error và preflight OPTIONS
+            // Cho phép đường dẫn báo lỗi /error và preflight OPTIONS (tránh biến lỗi 500/400 thành 403)
             .requestMatchers("/error").permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-            // Cho phép thả tự do Đăng ký, Đăng nhập
-            .requestMatchers("/v1/nguoi-dung/dang-ky", "/v1/nguoi-dung/dang-nhap", "/v1/nguoi-dung/google-login").permitAll()
+            // Cho phép thả tự do Đăng ký, Đăng nhập, Làm mới Token, Đăng xuất
+            .requestMatchers(
+                "/v1/nguoi-dung/dang-ky",
+                "/v1/nguoi-dung/dang-nhap",
+                "/v1/nguoi-dung/google-login",
+                "/v1/nguoi-dung/refresh-token",
+                "/v1/nguoi-dung/dang-xuat"
+            ).permitAll()
             
             // Cho phép ai cũng được xem ảnh
             .requestMatchers("/uploads/**").permitAll() 
